@@ -28,13 +28,22 @@ int main() {
         return a.second > b.second;
     });
 
-    //Initializaing and updating answer variable
-    long long answer = 1;
+    //Initializaing and updating answer variables
+    long long answer1 = 1;
+    long long answer2 = 1;
+
     for(int i=0; i<3; i++){
-        answer *= vec[i].first;
+        answer1 *= vec[i].first;
     }
     
+    int count = 0;
+    for(auto it = vec.rbegin(); it != vec.rend() && count < 3; it++, count++){
+        answer2 *= it->first;
+    }
+
     //Returning the final answer
-    cout << answer << endl;
+    cout << "The answer from most frequent ID's is: " << answer1 << endl;
+    cout << "The answer from least frequent ID's is: " << answer2 << endl;
+
     return 0;
 }
