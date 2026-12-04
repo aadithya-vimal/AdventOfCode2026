@@ -1,0 +1,10 @@
+build/
+# Advent of Code personal inputs
+input.txt
+
+# Compiled executables
+*.exe
+*.out
+
+# VS Code
+.vscode/
