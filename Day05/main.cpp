@@ -3,6 +3,7 @@
 #include <vector>
 #include <algorithm>
 #include <set>
+#include <queue>
 using namespace std;
 
 
@@ -112,9 +113,33 @@ set<long long> getReachableNumbers(vector<Button>& buttons) {
     return reachable;
 }
 
+set<long long> getAllReachableNumbers(vector<Button>& buttons) {
+    set<long long> reachable;
+    queue<long long> q;
+
+    reachable.insert(0);
+    q.push(0);
+
+    while (!q.empty()) {
+        long long value = q.front();
+        q.pop();
+
+        for (Button button : buttons) {
+            long long result = applyButton(value, button);
+
+            if (result > 9999) result = value;
+
+            if (reachable.insert(result).second) {
+                q.push(result);
+            }
+        }
+    }
+
+    return reachable;
+}
+
 //Main function
 int main() {
-
     vector<Button> buttons = {
         {APPEND, 9, 0},
         {REPLACE, 0, 2},
@@ -127,18 +152,22 @@ int main() {
         {OCTAL, 0, 0}
     };
 
-    // Get all distinct reachable numbers
-    set<long long> reachable = getReachableNumbers(buttons);
+    // Part 1: At most 3 button presses
+    set<long long> part1 = getReachableNumbers(buttons);
+    long long sum1 = 0;
 
-    // Calculate their sum
-    long long total = 0;
+    for (long long num : part1)
+        sum1 += num;
 
-    for (long long num : reachable) {
-        total += num;
-    }
+    // Part 2: Any number of button presses
+    set<long long> part2 = getAllReachableNumbers(buttons);
+    long long sum2 = 0;
 
-    cout << "Total distinct numbers: " << reachable.size() << endl;
-    cout << "Sum of reachable numbers: " << total << endl;
+    for (long long num : part2)
+        sum2 += num;
+
+    cout << "Part 1: " << sum1 << endl;
+    cout << "Part 2: " << sum2 << endl;
 
     return 0;
 }
