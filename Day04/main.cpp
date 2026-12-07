@@ -41,12 +41,19 @@ int main() {
 
     //Processing each barcode, adding result to main function variable
     string barcode;
+    string bigBarcode;
     while (file >> barcode) {
-        // Process each barcode
+        // Process each barcode, form big barcode simultaneously
         total += minimumInstructions(barcode);
+        bigBarcode += barcode;
     }
+
+    //Processing answer of the big barcode
+    int bigInstructions = minimumInstructions(bigBarcode);
 
     //Final answer printing
     cout << "The total number of required instructions: " << total << "\n";
+    cout << "The total number of required instructions for the big barcode is: " << bigInstructions << "\n";
+
     return 0;
 }
