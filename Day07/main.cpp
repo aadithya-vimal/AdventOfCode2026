@@ -116,133 +116,221 @@ int main()
     cout << "Relative: " << relativeCount << '\n';
     cout << "Between: " << betweenCount << '\n';
 
-    // Starting the mapping of coordinates
-    using Point = pair<long long, long long>;
-    unordered_map<string, Point> coordinates;
+    // Build a linear equation system for all coordinates
+    unordered_map<string, int> id;
+    vector<string> names;
 
-    // Adding all known coordinates from
-    for (const auto &instruction : instructions)
+    auto getId = [&](const string &s)
     {
-        if (instruction.type == ABSOLUTE)
+        if (!id.count(s))
         {
-            coordinates[instruction.target] = {instruction.x, instruction.y};
+            id[s] = names.size();
+            names.push_back(s);
         }
-    }
-    cout << "Known coordinates: " << coordinates.size() << '\n';
+        return id[s];
+    };
 
-    // Main resolution loop
-    bool changed = true;
-    
-    while (changed)
+    for (const auto &in : instructions)
     {
-        changed = false;
+        getId(in.target);
 
-        for (const auto &instruction : instructions)
+        if (in.type == RELATIVE)
+            getId(in.first);
+
+        if (in.type == BETWEEN)
         {
-            // RELATIVE: target = reference + offset
-            if (instruction.type == RELATIVE)
-            {
-                auto targetIt = coordinates.find(instruction.target);
-                auto referenceIt = coordinates.find(instruction.first);
-
-                // Forward: reference known, target unknown
-                if (referenceIt != coordinates.end() &&
-                    targetIt == coordinates.end())
-                {
-                    Point base = referenceIt->second;
-
-                    coordinates[instruction.target] = {
-                        base.first + instruction.x,
-                        base.second + instruction.y};
-
-                    changed = true;
-                }
-                // Reverse: target known, reference unknown
-                else if (targetIt != coordinates.end() &&
-                         referenceIt == coordinates.end())
-                {
-                    Point target = targetIt->second;
-
-                    coordinates[instruction.first] = {
-                        target.first - instruction.x,
-                        target.second - instruction.y};
-
-                    changed = true;
-                }
-            }
-
-            // BETWEEN: target = midpoint of first and second
-            else if (instruction.type == BETWEEN)
-            {
-                auto targetIt = coordinates.find(instruction.target);
-                auto firstIt = coordinates.find(instruction.first);
-                auto secondIt = coordinates.find(instruction.second);
-
-                // Forward: both endpoints known
-                if (firstIt != coordinates.end() &&
-                    secondIt != coordinates.end() &&
-                    targetIt == coordinates.end())
-                {
-                    Point a = firstIt->second;
-                    Point b = secondIt->second;
-
-                    long long sumX = a.first + b.first;
-                    long long sumY = a.second + b.second;
-
-                    if (sumX % 2 == 0 && sumY % 2 == 0)
-                    {
-                        coordinates[instruction.target] = {
-                            sumX / 2,
-                            sumY / 2};
-
-                        changed = true;
-                    }
-                }
-                // Reverse: target and first endpoint known
-                else if (targetIt != coordinates.end() &&
-                         firstIt != coordinates.end() &&
-                         secondIt == coordinates.end())
-                {
-                    Point a = targetIt->second;
-                    Point b = firstIt->second;
-
-                    coordinates[instruction.second] = {
-                        2 * a.first - b.first,
-                        2 * a.second - b.second};
-
-                    changed = true;
-                }
-                // Reverse: target and second endpoint known
-                else if (targetIt != coordinates.end() &&
-                         secondIt != coordinates.end() &&
-                         firstIt == coordinates.end())
-                {
-                    Point a = targetIt->second;
-                    Point b = secondIt->second;
-
-                    coordinates[instruction.first] = {
-                        2 * a.first - b.first,
-                        2 * a.second - b.second};
-
-                    changed = true;
-                }
-            }
+            getId(in.first);
+            getId(in.second);
         }
     }
 
-    cout << "Resolved coordinates: " << coordinates.size() << '\n';
+    int n = names.size();
 
-    if (coordinates.find("SHOVEL") != coordinates.end())
-    {
-        Point shovel = coordinates["SHOVEL"];
+    // Each row contains:
+    // n coefficients, followed by X RHS and Y RHS.
+    vector<vector<long double>> mat;
 
-        cout << "SHOVEL: "
-             << shovel.first << ","
-             << shovel.second << '\n';
-    }
-    else
+    for (const auto &in : instructions)
     {
-        cout << "SHOVEL could not be resolved.\n";
+        vector<long double> row(n + 2, 0);
+
+        int a = id[in.target];
+
+        if (in.type == ABSOLUTE)
+        {
+            row[a] = 1;
+            row[n] = in.x;
+            row[n + 1] = in.y;
+        }
+        else if (in.type == RELATIVE)
+        {
+            int b = id[in.first];
+
+            row[a] = 1;
+            row[b] -= 1;
+
+            row[n] = in.x;
+            row[n + 1] = in.y;
+        }
+        else
+        {
+            int b = id[in.first];
+            int c = id[in.second];
+
+            row[a] = 2;
+            row[b] -= 1;
+            row[c] -= 1;
+        }
+
+        mat.push_back(row);
     }
+
+    // Gaussian elimination
+    int m = mat.size();
+    int rank = 0;
+
+    vector<int> pivotColumns;
+    const long double EPS = 1e-12L;
+
+    for (int col = 0; col < n && rank < m; col++)
+    {
+        int pivot = rank;
+
+        for (int r = rank + 1; r < m; r++)
+        {
+            if (fabsl(mat[r][col]) > fabsl(mat[pivot][col]))
+                pivot = r;
+        }
+
+        if (fabsl(mat[pivot][col]) < EPS)
+            continue;
+
+        swap(mat[pivot], mat[rank]);
+
+        for (int r = rank + 1; r < m; r++)
+        {
+            if (fabsl(mat[r][col]) < EPS)
+                continue;
+
+            long double factor = mat[r][col] / mat[rank][col];
+
+            for (int j = col; j < n + 2; j++)
+                mat[r][j] -= factor * mat[rank][j];
+        }
+
+        pivotColumns.push_back(col);
+        rank++;
+    }
+
+    // Check consistency
+    bool consistent = true;
+
+    for (int r = rank; r < m; r++)
+    {
+        bool zeroRow = true;
+
+        for (int c = 0; c < n; c++)
+        {
+            if (fabsl(mat[r][c]) > EPS)
+            {
+                zeroRow = false;
+                break;
+            }
+        }
+
+        if (zeroRow &&
+            (fabsl(mat[r][n]) > 1e-8L ||
+             fabsl(mat[r][n + 1]) > 1e-8L))
+        {
+            consistent = false;
+            break;
+        }
+    }
+
+    if (!consistent)
+    {
+        cout << "The equation system is inconsistent.\n";
+        return 1;
+    }
+
+    // Back substitution
+    vector<long double> solX(n, 0), solY(n, 0);
+
+    for (int r = rank - 1; r >= 0; r--)
+    {
+        int col = pivotColumns[r];
+
+        long double rhsX = mat[r][n];
+        long double rhsY = mat[r][n + 1];
+
+        for (int j = col + 1; j < n; j++)
+        {
+            rhsX -= mat[r][j] * solX[j];
+            rhsY -= mat[r][j] * solY[j];
+        }
+
+        solX[col] = rhsX / mat[r][col];
+        solY[col] = rhsY / mat[r][col];
+    }
+
+    // A coordinate is uniquely determined only if its
+    // variable is a pivot and does not depend on free variables.
+    vector<bool> isPivot(n, false);
+    for (int c : pivotColumns)
+        isPivot[c] = true;
+
+    vector<bool> unique(n, true);
+
+    for (int r = 0; r < rank; r++)
+    {
+        int pivotCol = pivotColumns[r];
+
+        for (int c = pivotCol + 1; c < n; c++)
+        {
+            if (!isPivot[c] && fabsl(mat[r][c]) > EPS)
+            {
+                unique[pivotCol] = false;
+                break;
+            }
+        }
+    }
+
+    auto printCoordinate = [&](const string &name)
+    {
+        if (!id.count(name))
+        {
+            cout << name << " not found.\n";
+            return;
+        }
+
+        int idx = id[name];
+
+        if (!unique[idx])
+        {
+            cout << name << " is not uniquely determined.\n";
+            return;
+        }
+
+        long long x = llround(solX[idx]);
+        long long y = llround(solY[idx]);
+
+        if (fabsl(solX[idx] - x) > 1e-7L ||
+            fabsl(solY[idx] - y) > 1e-7L)
+        {
+            cout << name << " is not an integer coordinate: "
+                 << setprecision(15) << solX[idx] << ", "
+                 << solY[idx] << '\n';
+            return;
+        }
+
+        cout << name << ": " << x << ", " << y << '\n';
+    };
+
+    cout << "Total points: " << n << '\n';
+    cout << "Equation rank: " << rank << '\n';
+
+    printCoordinate("SHOVEL");
+    printCoordinate("X");
+
     return 0;
 }
