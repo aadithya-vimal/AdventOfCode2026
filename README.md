@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <strong>25 days of puzzles. Endless ways to think.</strong>
+  <strong>12 days of puzzles. Endless ways to think.</strong>
 </p>
 
 <p align="center">
