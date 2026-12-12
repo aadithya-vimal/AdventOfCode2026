@@ -1,42 +1,46 @@
+
 #include <bits/stdc++.h>
 using namespace std;
 
 using ull = unsigned long long;
 
-// Global variables to store the seed and string lengths after each step
+// Global variables to store the seed
 string seed;
-vector<ull> lengths;
 
-// Custom recursive function to retrieve a character without constructing
+// Custom function to retrieve a character without constructing
 // the entire extended string
 char getCharacter(ull position, ull step)
 {
-    // Base condition: return the character directly from the seed
-    if (step == 0)
+    // Tracing the character backwards through the extension steps
+    while (step > 0)
     {
-        return seed[position];
+        ull previousLength = seed.size() + (step - 1) * step / 2;
+
+        // If the character belongs to the previous string,
+        // continue searching in the previous step
+        if (position < previousLength)
+        {
+            step--;
+            continue;
+        }
+
+        // Finding the character's position in the newly appended section
+        ull appendedIndex = position - previousLength;
+
+        // The appended section is the reverse of the selected substring
+        // Therefore, we calculate its corresponding original position
+        ull originalIndex = 2 * step - 2 - appendedIndex;
+
+        position = originalIndex;
+        step--;
     }
 
-    ull previousLength = lengths[step - 1];
-
-    // If the character belongs to the previous string,
-    // recursively search in the previous step
-    if (position < previousLength)
-    {
-        return getCharacter(position, step - 1);
-    }
-
-    // Finding the character's position in the newly appended section
-    ull appendedIndex = position - previousLength;
-
-    // The appended section is the reverse of the selected substring
-    // Therefore, we calculate its corresponding original position
-    ull originalIndex = 2 * step - 2 - appendedIndex;
-
-    return getCharacter(originalIndex, step - 1);
+    // Returning the character directly from the seed
+    return seed[position];
 }
 
 // Main function
+
 int main()
 {
     // Code to read input file + error handling
@@ -82,50 +86,52 @@ int main()
     cout << "Password start: " << passwordStart << '\n';
     cout << "Password length: " << passwordLength << '\n';
 
-    // Converting the 1-based password position into 0-based indexing
-    ull startPosition = passwordStart - 1;
-
-    ull requiredLength = startPosition + passwordLength;
-
-    // Storing the initial string length before any extension steps
-    lengths.push_back(seed.size());
-
-    // Calculating the length of the string after each extension step
-    ull step = 1;
-
-    while (lengths.back() < requiredLength)
+    // Solving both parts independently
+    for (int part = 1; part <= 2; part++)
     {
-        ull previousLength = lengths.back();
+        ull currentPasswordStart = passwordStart;
 
-        // Checking whether the selected substring exists
-        if (step > (previousLength + 1) / 2)
+        // Part 2: Adding the security protocol offset
+        if (part == 2)
         {
-            cerr << "Invalid extension step";
-            return 1;
+            currentPasswordStart += 100000000000000ULL;
         }
 
-        // Each step appends exactly 'step' characters
-        lengths.push_back(previousLength + step);
+        // Converting the 1-based password position into 0-based indexing
+        ull startPosition = currentPasswordStart - 1;
 
-        step++;
+        ull requiredLength = startPosition + passwordLength;
+
+        // Calculating the length of the string after each extension step
+        ull step = 1;
+        ull currentLength = seed.size();
+
+        while (currentLength < requiredLength)
+        {
+            // Each step appends exactly 'step' characters
+            currentLength += step;
+            step++;
+        }
+
+        // The final step required to generate the password
+        ull finalStep = step - 1;
+
+        cout << "\nPart " << part << ":\n";
+        cout << "Password start: " << currentPasswordStart << '\n';
+        cout << "Extension steps required: " << finalStep << '\n';
+
+        // Extracting the password directly using character positions
+        // without constructing the complete extended string
+        string password;
+
+        for (ull i = startPosition; i < requiredLength; i++)
+        {
+            password += getCharacter(i, finalStep);
+        }
+
+        // Printing the final password
+        cout << "Password: " << password << '\n';
     }
-
-    // The final step required to generate the password
-    ull finalStep = lengths.size() - 1;
-
-    cout << "Extension steps required: " << finalStep << '\n';
-
-    // Extracting the password directly using character positions
-    // without constructing the complete extended string
-    string password;
-
-    for (ull i = startPosition; i < requiredLength; i++)
-    {
-        password += getCharacter(i, finalStep);
-    }
-
-    // Printing the final password
-    cout << "\nPassword: " << password << '\n';
 
     return 0;
 }
